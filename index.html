@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Analítica Recaudación Municipal</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--navy:#0c1f3f;--blue:#1a56db;--light-blue:#93c5fd;--cyan:#06b6d4;--teal:#0d9488;--green:#059669;--amber:#d97706;--red:#dc2626;--bg:#f1f5f9;--card:#fff;--border:#e2e8f0;--text:#0f172a;--muted:#64748b;--presencial:#1a56db;--virtual:#059669}
+body{font-family:'DM Sans',-apple-system,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+.header{background:linear-gradient(135deg,var(--navy) 0%,#162a4a 100%);padding:28px 24px 20px;color:#fff}
+.header-inner{max-width:1300px;margin:0 auto}
+.header h1{font-size:26px;font-weight:800;letter-spacing:-0.02em}
+.header .sub{font-size:11px;font-weight:700;letter-spacing:0.14em;color:var(--light-blue);text-transform:uppercase;margin-bottom:4px}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.controls select{padding:7px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.07);color:#fff;font-size:12px;font-weight:500;font-family:'DM Sans',sans-serif;cursor:pointer;max-width:200px}
+.controls select option{color:#000}
+.nav{display:flex;gap:3px;margin-top:18px;background:rgba(255,255,255,0.06);border-radius:10px;padding:3px;flex-wrap:wrap}
+.nav button{padding:7px 14px;border-radius:7px;border:none;cursor:pointer;font-size:12px;font-weight:600;font-family:'DM Sans',sans-serif;background:transparent;color:#94a3b8;transition:all 0.15s}
+.nav button.active{background:#fff;color:var(--navy)}
+.content{max-width:1300px;margin:0 auto;padding:0 24px 50px}
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:16px}
+.kpi{background:var(--card);border-radius:14px;padding:20px 16px;box-shadow:0 1px 4px rgba(0,0,0,0.06);border-left:4px solid var(--blue)}
+.kpi .label{font-size:11px;color:var(--muted);font-weight:600;letter-spacing:0.04em;text-transform:uppercase}
+.kpi .value{font-size:26px;font-weight:800;color:var(--text);line-height:1.15;margin-top:4px}
+.kpi .sub{font-size:12px;font-weight:500;margin-top:2px}
+.section-title{display:flex;align-items:center;gap:10px;margin:40px 0 16px}
+.section-title .num{width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,var(--navy),var(--blue));display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;font-weight:700;flex-shrink:0}
+.section-title h2{font-size:20px;font-weight:700;color:var(--navy)}
+.chart-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(460px,1fr));gap:14px}
+.chart-grid.single{grid-template-columns:1fr}
+.chart-card{background:var(--card);border-radius:14px;padding:18px 16px 12px;box-shadow:0 1px 4px rgba(0,0,0,0.06);min-width:0;overflow:hidden}
+.chart-card.wide{grid-column:1/-1}
+.chart-card h3{font-size:14px;font-weight:600;color:var(--navy);margin-bottom:14px}
+.chart-wrap{position:relative;width:100%;height:380px}
+.chart-wrap.short{height:320px}
+.chart-wrap.tall{height:450px}
+.var-pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.var-pill{padding:7px 11px;border-radius:8px;background:#f8fafc;border:1px solid var(--border);min-width:80px;text-align:center}
+.var-pill .yr{font-size:13px;font-weight:700;color:var(--navy)}
+.var-pill .val{font-size:13px;font-weight:700;color:var(--blue)}
+.var-pill .pct{font-size:11px;font-weight:600}
+.var-pill .pct.up{color:var(--green)}.var-pill .pct.down{color:var(--red)}
+table{width:100%;border-collapse:collapse;font-size:11px}
+table thead tr{background:var(--navy)}
+table th{padding:10px 12px;color:#fff;font-weight:700;text-align:center;font-size:11px}
+table td{padding:8px 12px;text-align:center;border-bottom:1px solid var(--border)}
+table tbody tr:nth-child(even){background:#f8fafc}
+.findings{margin-top:20px;background:var(--card);border-radius:14px;padding:24px;box-shadow:0 1px 4px rgba(0,0,0,0.06);border-left:4px solid var(--navy)}
+.findings h3{font-size:16px;font-weight:700;color:var(--navy);margin-bottom:14px}
+.finding{display:flex;gap:8px;margin-bottom:10px;font-size:13px;line-height:1.6}
+.finding .icon{font-size:16px;flex-shrink:0}
+.heatmap-grid{display:grid;gap:2px;overflow-x:auto}
+.heatmap-cell{border-radius:3px;height:28px;display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:600;cursor:default}
+.pct-badge{font-size:10px;padding:2px 6px;border-radius:5px;background:#ecfdf5;color:var(--green);font-weight:600;display:inline-block;margin:1px}
+.loading{display:flex;align-items:center;justify-content:center;min-height:100vh;background:var(--navy);color:#fff;flex-direction:column;gap:16px}
+/* === Módulo IA === */
+.ai-byok{background:linear-gradient(135deg,#fef3c7 0%,#fde68a 100%);border:1px solid #f59e0b;border-radius:12px;padding:14px 18px;margin-bottom:16px;font-size:13px;color:#78350f}
+.ai-byok strong{color:#92400e}
+.ai-config{display:grid;grid-template-columns:1fr 2fr auto;gap:12px;align-items:end;background:var(--card);border-radius:14px;padding:18px;box-shadow:0 1px 4px rgba(0,0,0,0.06);margin-bottom:16px}
+.ai-config label{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em;display:block;margin-bottom:6px}
+.ai-config select,.ai-config input{width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--border);font-size:13px;font-family:'DM Sans',sans-serif;background:#fff;color:var(--text)}
+.ai-config select:focus,.ai-config input:focus{outline:none;border-color:var(--blue)}
+.ai-status{padding:10px 14px;border-radius:8px;font-size:12px;font-weight:700;text-align:center;white-space:nowrap}
+.ai-status.ok{background:#d1fae5;color:#065f46}
+.ai-status.no{background:#fee2e2;color:#991b1b}
+.ai-help{background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:14px 18px;font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:16px}
+.ai-help a{color:var(--blue);text-decoration:none;font-weight:600}
+.ai-help a:hover{text-decoration:underline}
+.ai-help code{background:#e2e8f0;padding:1px 6px;border-radius:4px;font-size:11px}
+.chat-box{background:var(--card);border-radius:14px;box-shadow:0 1px 4px rgba(0,0,0,0.06);display:flex;flex-direction:column;height:540px;overflow:hidden}
+.chat-messages{flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:10px}
+.chat-bubble{max-width:80%;padding:10px 14px;border-radius:14px;font-size:13px;line-height:1.6;white-space:pre-wrap;word-wrap:break-word}
+.chat-bubble.user{align-self:flex-end;background:var(--blue);color:#fff;border-bottom-right-radius:4px}
+.chat-bubble.assistant{align-self:flex-start;background:#f1f5f9;color:var(--text);border-bottom-left-radius:4px;border:1px solid var(--border)}
+.chat-bubble.system{align-self:center;background:#fef3c7;color:#78350f;font-size:12px;border-radius:8px;max-width:90%;text-align:center}
+.chat-bubble.error{align-self:flex-start;background:#fee2e2;color:#991b1b;border:1px solid #fca5a5}
+.chat-bubble.loading{align-self:flex-start;background:#f1f5f9;color:var(--muted);font-style:italic}
+.chat-input-row{display:flex;gap:8px;padding:14px;border-top:1px solid var(--border);background:#f8fafc}
+.chat-input-row input{flex:1;padding:10px 14px;border-radius:10px;border:1px solid var(--border);font-size:13px;font-family:'DM Sans',sans-serif}
+.chat-input-row input:focus{outline:none;border-color:var(--blue)}
+.chat-input-row button{padding:10px 20px;border-radius:10px;border:none;background:var(--blue);color:#fff;font-weight:700;font-size:13px;cursor:pointer;font-family:'DM Sans',sans-serif}
+.chat-input-row button:hover{background:#1e40af}
+.chat-input-row button:disabled{background:#94a3b8;cursor:not-allowed}
+.suggestions{display:flex;gap:8px;flex-wrap:wrap;padding:12px 18px;border-top:1px solid var(--border);background:#fff}
+.suggestions button{padding:6px 12px;border-radius:8px;border:1px solid var(--border);background:#fff;color:var(--navy);font-size:11px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif}
+.suggestions button:hover{background:#f1f5f9;border-color:var(--blue)}
+.chat-toolbar{display:flex;justify-content:space-between;align-items:center;padding:10px 18px;border-bottom:1px solid var(--border);background:#f8fafc;font-size:11px;color:var(--muted)}
+.chat-toolbar button{padding:4px 10px;border-radius:6px;border:1px solid var(--border);background:#fff;color:var(--muted);font-size:11px;cursor:pointer;font-family:'DM Sans',sans-serif}
+.chat-toolbar button:hover{color:var(--red);border-color:var(--red)}
+@media(max-width:700px){.ai-config{grid-template-columns:1fr}}
+.spinner{width:40px;height:40px;border:3px solid var(--blue);border-top:3px solid transparent;border-radius:50%;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.hidden{display:none}
+@media(max-width:520px){.chart-grid{grid-template-columns:1fr}.controls select{max-width:140px}}
+</style>
+</head>
+<body>
+
+<div id="loading" class="loading">
+  <div style="font-size:22px;font-weight:700">Cargando datos de recaudación...</div>
+  <div style="font-size:13px;color:#94a3b8">Descargando data14.csv desde GitHub</div>
+  <div class="spinner"></div>
+</div>
+
+<div id="app" class="hidden">
+  <div class="header">
+    <div class="header-inner">
+      <div class="sub">Tablero de Control Gerencial</div>
+      <h1>Analítica de Recaudación Municipal</h1>
+      <div class="controls">
+        <select id="filterYear"><option value="all">Todos los años</option></select>
+        <select id="filterCanal"><option value="all">Todos los canales</option><option value="presencial">Presencial</option><option value="virtual">Virtual</option></select>
+        <select id="filterRenta"><option value="all">Todas las rentas</option></select>
+        <select id="filterBanco"><option value="all">Todos los bancos</option></select>
+      </div>
+      <div class="nav" id="navTabs"></div>
+    </div>
+  </div>
+  <div class="content" id="mainContent"></div>
+</div>
+
+<script>
+const CSV_URL="https://raw.githubusercontent.com/julianuribegomez/tesoreria/refs/heads/main/data14.csv";
+const MESES=["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
+const PIE_COLORS=["#1a56db","#06b6d4","#059669","#d97706","#ea580c","#8b5cf6","#ec4899","#64748b","#0d9488","#dc2626","#a3a3a3"];
+const BANK_COLORS=["#1e40af","#0891b2","#059669","#ca8a04","#dc2626","#7c3aed","#db2777","#475569","#0d9488","#ea580c","#6366f1","#84cc16","#f97316"];
+const sections=[
+  {id:"panorama",label:"Panorama"},{id:"temporal",label:"Temporal"},{id:"rentas",label:"Rentas"},
+  {id:"canales",label:"Canales"},{id:"bancos",label:"Bancos"},{id:"heatmap",label:"Heatmaps"},
+  {id:"crecimiento",label:"Crecimiento"},{id:"resumen",label:"Resumen"},
+  {id:"ia",label:"🤖 IA"}
+];
+
+let RAW=[], activeSection="panorama", charts={};
+
+function fmt(n){const a=Math.abs(n);if(a>=1e12)return"$"+(n/1e12).toFixed(1)+"T";if(a>=1e9)return"$"+(n/1e9).toFixed(1)+"B";if(a>=1e6)return"$"+(n/1e6).toFixed(0)+"M";if(a>=1e3)return"$"+(n/1e3).toFixed(0)+"K";return"$"+n.toFixed(0)}
+function fmtN(n){return n>=1e6?(n/1e6).toFixed(1)+"M":n>=1e3?(n/1e3).toFixed(0)+"K":""+n}
+function fmtPct(n){return n==null?"—":(n>=0?"+":"")+n.toFixed(1)+"%"}
+function tc(s){return s.replace(/\b\w/g,c=>c.toUpperCase())}
+
+// data14.csv format: "contrato;periodo;mes;nombre_banco;tipo_archivo_recaudo;total_recaudo;total_transacciones;periodo_mes"
+function parseCSV(text){
+  const lines=text.trim().split("\n"),rows=[];
+  for(let i=1;i<lines.length;i++){
+    let line=lines[i].trim();
+    if(line.startsWith('"'))line=line.slice(1);
+    if(line.endsWith('"'))line=line.slice(0,-1);
+    const p=line.split(";");
+    if(p.length<7)continue;
+    const contrato=p[0].trim(),year=parseInt(p[1]),month=parseInt(p[2]),banco=p[3].trim(),canal=p[4].trim(),recaudo=parseFloat(p[5])||0,transacciones=parseInt(p[6])||0;
+    if(isNaN(year)||isNaN(month))continue;
+    rows.push({contrato,year,month,banco,canal,recaudo,transacciones});
+  }
+  return rows;
+}
+
+function getFiltered(){
+  let d=RAW;
+  const y=document.getElementById("filterYear").value,c=document.getElementById("filterCanal").value,r=document.getElementById("filterRenta").value,b=document.getElementById("filterBanco").value;
+  if(y!=="all")d=d.filter(x=>x.year===+y);
+  if(c!=="all")d=d.filter(x=>x.canal===c);
+  if(r!=="all")d=d.filter(x=>x.contrato===r);
+  if(b!=="all")d=d.filter(x=>x.banco===b);
+  return d;
+}
+
+function destroyCharts(){Object.values(charts).forEach(c=>{try{c.destroy()}catch(e){}});charts={}}
+function buildNav(){
+  const nav=document.getElementById("navTabs");
+  nav.innerHTML=sections.map(s=>`<button data-id="${s.id}" class="${s.id===activeSection?'active':''}">${s.label}</button>`).join("");
+  nav.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{activeSection=b.dataset.id;buildNav();render()}));
+}
+function makeCanvas(id,cls){return`<div class="chart-wrap ${cls||''}"><canvas id="${id}"></canvas></div>`}
+
+function render(){
+  destroyCharts();
+  const data=getFiltered();
+  const content=document.getElementById("mainContent");
+
+  const annualMap={};
+  data.forEach(r=>{if(!annualMap[r.year])annualMap[r.year]={year:r.year,rec:0,tx:0};annualMap[r.year].rec+=r.recaudo;annualMap[r.year].tx+=r.transacciones});
+  const annual=Object.values(annualMap).sort((a,b)=>a.year-b.year);
+  annual.forEach((r,i)=>r.varPct=i>0?((r.rec/annual[i-1].rec-1)*100):null);
+  const totalRec=data.reduce((s,r)=>s+r.recaudo,0),totalTx=data.reduce((s,r)=>s+r.transacciones,0),ticket=totalTx>0?totalRec/totalTx:0;
+  const nRentas=new Set(data.map(r=>r.contrato)).size,nBancos=new Set(data.map(r=>r.banco)).size;
+  const yearRange=data.length>0?Math.min(...data.map(r=>r.year))+" – "+Math.max(...data.map(r=>r.year)):"—";
+
+  if(activeSection==="panorama"){
+    content.innerHTML=`
+      <div class="section-title"><div class="num">1</div><h2>Panorama General — KPIs Globales</h2></div>
+      <div class="kpi-grid">
+        <div class="kpi" style="border-color:var(--blue)"><div class="label">Recaudo Acumulado</div><div class="value">${fmt(totalRec)}</div><div class="sub" style="color:var(--blue)">${yearRange}</div></div>
+        <div class="kpi" style="border-color:var(--cyan)"><div class="label">Transacciones</div><div class="value">${fmtN(totalTx)}</div></div>
+        <div class="kpi" style="border-color:var(--amber)"><div class="label">Ticket Promedio</div><div class="value">${fmt(ticket)}</div></div>
+        <div class="kpi" style="border-color:var(--green)"><div class="label">Tipos de Renta</div><div class="value">${nRentas}</div></div>
+        <div class="kpi" style="border-color:var(--teal)"><div class="label">Entidades Bancarias</div><div class="value">${nBancos}</div></div>
+        <div class="kpi" style="border-color:var(--red)"><div class="label">Registros</div><div class="value">${data.length.toLocaleString()}</div></div>
+      </div>
+      <div class="chart-grid single" style="margin-top:20px"><div class="chart-card wide"><h3>Evolución Anual: Recaudo vs Transacciones</h3>${makeCanvas('chartAnual')}</div></div>
+      <div class="chart-card wide" style="margin-top:14px"><h3>Variación Interanual</h3>
+        <div class="var-pills">${annual.map(r=>`<div class="var-pill"><div class="yr">${r.year}</div><div class="val">${fmt(r.rec)}</div>${r.varPct!==null?`<div class="pct ${r.varPct>=0?'up':'down'}">${fmtPct(r.varPct)}</div>`:''}</div>`).join("")}</div>
+      </div>`;
+    charts.anual=new Chart(document.getElementById("chartAnual"),{type:"bar",data:{labels:annual.map(r=>r.year),datasets:[
+      {label:"Recaudo",data:annual.map(r=>r.rec),backgroundColor:"#1a56db",borderRadius:5,yAxisID:"y",order:2},
+      {label:"Transacciones",data:annual.map(r=>r.tx),type:"line",borderColor:"#d97706",borderWidth:3,pointRadius:3,yAxisID:"y1",order:1}
+    ]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:"index"},plugins:{legend:{position:"top",labels:{font:{size:11}}}},scales:{y:{position:"left",ticks:{callback:v=>fmt(v),font:{size:10}},grid:{color:"#e2e8f0"}},y1:{position:"right",ticks:{callback:v=>fmtN(v),font:{size:10}},grid:{display:false}}}}});
+  }
+
+  else if(activeSection==="temporal"){
+    const monthlyMap={};data.forEach(r=>{const k=r.year+"-"+String(r.month).padStart(2,"0");if(!monthlyMap[k])monthlyMap[k]={date:k,rec:0,tx:0};monthlyMap[k].rec+=r.recaudo;monthlyMap[k].tx+=r.transacciones});
+    const monthly=Object.values(monthlyMap).sort((a,b)=>a.date.localeCompare(b.date));
+    monthly.forEach((r,i)=>{if(i>=11){let s=0;for(let j=i-11;j<=i;j++)s+=monthly[j].rec;r.mm12=s/12}});
+    const maxY=Math.max(...RAW.map(r=>r.year)),prevY=maxY-1;
+    const compMap={};RAW.filter(r=>r.year===maxY||r.year===prevY).forEach(r=>{if(!compMap[r.month])compMap[r.month]={mes:MESES[r.month-1]};compMap[r.month]["y"+r.year]=(compMap[r.month]["y"+r.year]||0)+r.recaudo});
+    const comp=Object.values(compMap).sort((a,b)=>MESES.indexOf(a.mes)-MESES.indexOf(b.mes));
+    content.innerHTML=`<div class="section-title"><div class="num">2</div><h2>Análisis Temporal</h2></div><div class="chart-grid"><div class="chart-card"><h3>Recaudo Mensual + Media Móvil 12M</h3>${makeCanvas('chartMonthly','short')}</div><div class="chart-card"><h3>Comparativo: ${maxY} vs ${prevY}</h3>${makeCanvas('chartComp','short')}</div></div>`;
+    charts.monthly=new Chart(document.getElementById("chartMonthly"),{type:"line",data:{labels:monthly.map(r=>r.date),datasets:[{label:"Recaudo Mensual",data:monthly.map(r=>r.rec),borderColor:"#93c5fd",borderWidth:1,pointRadius:0,fill:true,backgroundColor:"rgba(147,197,253,0.15)"},{label:"MM 12M",data:monthly.map(r=>r.mm12||null),borderColor:"#0c1f3f",borderWidth:2.5,pointRadius:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"top",labels:{font:{size:10}}}},scales:{x:{ticks:{font:{size:8},maxTicksLimit:15}},y:{ticks:{callback:v=>fmt(v),font:{size:9}}}}}});
+    charts.comp=new Chart(document.getElementById("chartComp"),{type:"bar",data:{labels:comp.map(r=>r.mes),datasets:[{label:String(prevY),data:comp.map(r=>r["y"+prevY]||0),backgroundColor:"#93c5fd",borderRadius:3},{label:String(maxY),data:comp.map(r=>r["y"+maxY]||0),backgroundColor:"#0c1f3f",borderRadius:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"top",labels:{font:{size:10}}}},scales:{y:{ticks:{callback:v=>fmt(v),font:{size:9}}}}}});
+  }
+
+  else if(activeSection==="rentas"){
+    const rentaMap={};data.forEach(r=>{if(!rentaMap[r.contrato])rentaMap[r.contrato]={renta:r.contrato,rec:0,tx:0};rentaMap[r.contrato].rec+=r.recaudo;rentaMap[r.contrato].tx+=r.transacciones});
+    const byRenta=Object.values(rentaMap).sort((a,b)=>b.rec-a.rec);const total=byRenta.reduce((s,x)=>s+x.rec,0);let acum=0;byRenta.forEach(r=>{r.pct=r.rec/total*100;acum+=r.pct;r.acum=acum});
+    const pieTop=byRenta.slice(0,10),pieOtros=byRenta.slice(10).reduce((s,r)=>s+r.rec,0);
+    const pieLabels=[...pieTop.map(r=>tc(r.renta)),pieOtros>0?"Otras Rentas":""].filter(Boolean);
+    const pieVals=[...pieTop.map(r=>r.rec),pieOtros>0?pieOtros:null].filter(v=>v!=null);
+    const top5=byRenta.slice(0,5).map(r=>r.renta);const evolMap={};data.filter(r=>top5.includes(r.contrato)).forEach(r=>{if(!evolMap[r.year])evolMap[r.year]={year:r.year};evolMap[r.year][r.contrato]=(evolMap[r.year][r.contrato]||0)+r.recaudo});
+    const evol=Object.values(evolMap).sort((a,b)=>a.year-b.year);
+    content.innerHTML=`<div class="section-title"><div class="num">3</div><h2>Análisis por Tipo de Renta</h2></div><div class="chart-grid"><div class="chart-card"><h3>Composición del Recaudo</h3>${makeCanvas('chartPie')}</div><div class="chart-card"><h3>Tabla de Concentración — Top 10</h3><div style="overflow-x:auto;max-height:370px"><table><thead><tr><th>#</th><th style="text-align:left">Renta</th><th>Recaudo</th><th>% Part.</th><th>% Acum.</th></tr></thead><tbody>${byRenta.slice(0,10).map((r,i)=>`<tr><td style="font-weight:600;color:var(--muted)">${i+1}</td><td style="text-align:left;font-weight:600;color:var(--navy);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${tc(r.renta)}</td><td style="font-weight:600">${fmt(r.rec)}</td><td><div style="display:flex;align-items:center;gap:4px;justify-content:center"><div style="width:50px;height:5px;border-radius:3px;background:#e2e8f0;overflow:hidden"><div style="width:${Math.min(r.pct,100)}%;height:100%;background:var(--blue);border-radius:3px"></div></div><span style="font-size:10px;font-weight:600">${r.pct.toFixed(1)}%</span></div></td><td style="font-weight:600;color:var(--muted)">${r.acum.toFixed(1)}%</td></tr>`).join("")}</tbody></table></div></div><div class="chart-card wide"><h3>Evolución Anual — Top 5 Rentas</h3>${makeCanvas('chartEvol')}</div></div>`;
+    charts.pie=new Chart(document.getElementById("chartPie"),{type:"doughnut",data:{labels:pieLabels,datasets:[{data:pieVals,backgroundColor:PIE_COLORS.slice(0,pieLabels.length),borderWidth:1}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"right",labels:{font:{size:9},boxWidth:12}},tooltip:{callbacks:{label:ctx=>tc(ctx.label)+": "+fmt(ctx.raw)}}}}});
+    charts.evol=new Chart(document.getElementById("chartEvol"),{type:"line",data:{labels:evol.map(r=>r.year),datasets:top5.map((name,i)=>({label:tc(name),data:evol.map(r=>r[name]||0),borderColor:PIE_COLORS[i],borderWidth:2.5,pointRadius:2,tension:0.1}))},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"top",labels:{font:{size:10}}}},scales:{y:{ticks:{callback:v=>fmt(v),font:{size:9}}}}}});
+  }
+
+  else if(activeSection==="canales"){
+    const canalMap={};RAW.forEach(r=>{if(!canalMap[r.year])canalMap[r.year]={year:r.year,P:0,V:0};if(r.canal==="presencial")canalMap[r.year].P+=r.recaudo;else canalMap[r.year].V+=r.recaudo});
+    const canal=Object.values(canalMap).sort((a,b)=>a.year-b.year);canal.forEach(r=>{const t=r.P+r.V;r.pctV=t>0?(r.V/t*100):0});
+    const tickMap={};RAW.forEach(r=>{const k=r.year+"-"+r.canal;if(!tickMap[k])tickMap[k]={year:r.year,canal:r.canal,rec:0,tx:0};tickMap[k].rec+=r.recaudo;tickMap[k].tx+=r.transacciones});
+    const tickByYear={};Object.values(tickMap).forEach(r=>{if(!tickByYear[r.year])tickByYear[r.year]={year:r.year};if(r.tx>0)tickByYear[r.year]["t_"+r.canal]=r.rec/r.tx});
+    const tickData=Object.values(tickByYear).sort((a,b)=>a.year-b.year);
+    content.innerHTML=`<div class="section-title"><div class="num">4</div><h2>Análisis por Canal — Transformación Digital</h2></div><div class="chart-grid"><div class="chart-card"><h3>Recaudo por Canal (Stacked)</h3>${makeCanvas('chartCanalStack','short')}</div><div class="chart-card"><h3>% Participación Virtual</h3>${makeCanvas('chartCanalPct','short')}<div style="text-align:center;margin-top:6px">${canal.map(r=>`<span class="pct-badge">${r.year}: ${r.pctV.toFixed(1)}%</span>`).join(" ")}</div></div><div class="chart-card wide"><h3>Ticket Promedio por Canal</h3>${makeCanvas('chartTicket','short')}</div></div>`;
+    charts.canalStack=new Chart(document.getElementById("chartCanalStack"),{type:"bar",data:{labels:canal.map(r=>r.year),datasets:[{label:"Presencial",data:canal.map(r=>r.P),backgroundColor:"#1a56db"},{label:"Virtual",data:canal.map(r=>r.V),backgroundColor:"#059669",borderRadius:{topLeft:4,topRight:4}}]},options:{responsive:true,maintainAspectRatio:false,scales:{x:{stacked:true},y:{stacked:true,ticks:{callback:v=>fmt(v),font:{size:9}}}},plugins:{legend:{labels:{font:{size:10}}}}}});
+    charts.canalPct=new Chart(document.getElementById("chartCanalPct"),{type:"line",data:{labels:canal.map(r=>r.year),datasets:[{label:"% Virtual",data:canal.map(r=>r.pctV),borderColor:"#059669",borderWidth:3,pointRadius:4,pointBackgroundColor:"#059669",fill:true,backgroundColor:"rgba(5,150,105,0.08)"}]},options:{responsive:true,maintainAspectRatio:false,scales:{y:{ticks:{callback:v=>v.toFixed(0)+"%",font:{size:10}},min:0}},plugins:{legend:{display:false}}}});
+    charts.ticket=new Chart(document.getElementById("chartTicket"),{type:"line",data:{labels:tickData.map(r=>r.year),datasets:[{label:"Presencial",data:tickData.map(r=>r.t_presencial||null),borderColor:"#1a56db",borderWidth:2.5,pointRadius:3},{label:"Virtual",data:tickData.map(r=>r.t_virtual||null),borderColor:"#059669",borderWidth:2.5,pointRadius:3}]},options:{responsive:true,maintainAspectRatio:false,scales:{y:{ticks:{callback:v=>fmt(v),font:{size:9}}}},plugins:{legend:{labels:{font:{size:10}}}}}});
+  }
+
+  else if(activeSection==="bancos"){
+    const bancoMap={};data.forEach(r=>{if(!bancoMap[r.banco])bancoMap[r.banco]={banco:r.banco,rec:0,tx:0};bancoMap[r.banco].rec+=r.recaudo;bancoMap[r.banco].tx+=r.transacciones});
+    const byBanco=Object.values(bancoMap).sort((a,b)=>a.rec-b.rec);
+    const top5b=byBanco.slice(-5).map(r=>r.banco);
+    const bEvolMap={};data.filter(r=>top5b.includes(r.banco)).forEach(r=>{if(!bEvolMap[r.year])bEvolMap[r.year]={year:r.year};bEvolMap[r.year][r.banco]=(bEvolMap[r.year][r.banco]||0)+r.recaudo});
+    const bEvol=Object.values(bEvolMap).sort((a,b)=>a.year-b.year);
+    const scatterMap={};data.forEach(r=>{if(!scatterMap[r.contrato])scatterMap[r.contrato]={renta:r.contrato,rec:0,tx:0};scatterMap[r.contrato].rec+=r.recaudo;scatterMap[r.contrato].tx+=r.transacciones});
+    const scatterData=Object.values(scatterMap).filter(r=>r.rec>0&&r.tx>0).sort((a,b)=>b.rec-a.rec);
+
+    // Scatter detallado: todos los registros individuales
+    const selRenta=document.getElementById("filterRenta").value;
+    const allPoints=data.filter(r=>r.recaudo>0&&r.transacciones>0);
+    // Asignar color por renta
+    const rentaList=[...new Set(allPoints.map(r=>r.contrato))];
+    const rentaColorMap={};rentaList.forEach((r,i)=>rentaColorMap[r]=PIE_COLORS[i%PIE_COLORS.length]);
+
+    // Separar highlighted vs dimmed
+    const isFiltered=selRenta!=="all";
+    const highlighted=isFiltered?allPoints.filter(r=>r.contrato===selRenta):allPoints;
+    const dimmed=isFiltered?allPoints.filter(r=>r.contrato!==selRenta):[];
+
+    // Regresión lineal en log-log (power law: y = a * x^b => log(y) = log(a) + b*log(x))
+    function calcRegression(pts){
+      if(pts.length<2)return null;
+      const lx=[],ly=[];
+      pts.forEach(p=>{if(p.transacciones>0&&p.recaudo>0){lx.push(Math.log10(p.transacciones));ly.push(Math.log10(p.recaudo))}});
+      const n=lx.length;if(n<2)return null;
+      const sumX=lx.reduce((a,v)=>a+v,0),sumY=ly.reduce((a,v)=>a+v,0);
+      const sumXY=lx.reduce((a,v,i)=>a+v*ly[i],0),sumX2=lx.reduce((a,v)=>a+v*v,0);
+      const sumY2=ly.reduce((a,v)=>a+v*v,0);
+      const b=(n*sumXY-sumX*sumY)/(n*sumX2-sumX*sumX);
+      const logA=(sumY-b*sumX)/n;
+      const a=Math.pow(10,logA);
+      // R²
+      const meanY=sumY/n;
+      const ssTot=ly.reduce((s,v)=>s+(v-meanY)*(v-meanY),0);
+      const ssRes=ly.reduce((s,v,i)=>s+(v-(logA+b*lx[i]))*(v-(logA+b*lx[i])),0);
+      const r2=1-ssRes/ssTot;
+      return{a,b,r2,minX:Math.pow(10,Math.min(...lx)),maxX:Math.pow(10,Math.max(...lx))};
+    }
+    const reg=calcRegression(highlighted);
+    // Generate trendline points
+    let trendPoints=[];
+    if(reg){
+      const steps=50;
+      const logMin=Math.log10(reg.minX),logMax=Math.log10(reg.maxX);
+      for(let i=0;i<=steps;i++){
+        const lx=logMin+(logMax-logMin)*i/steps;
+        const x=Math.pow(10,lx);
+        const y=reg.a*Math.pow(x,reg.b);
+        trendPoints.push({x,y});
+      }
+    }
+
+    const regText=reg?`y = ${reg.a.toExponential(2)} × x^${reg.b.toFixed(3)}   |   R² = ${reg.r2.toFixed(4)}`:'';
+    const regLabel=isFiltered?`Tendencia: ${tc(selRenta)}`:'Tendencia (todos los registros)';
+
+    content.innerHTML=`<div class="section-title"><div class="num">5</div><h2>Análisis por Entidad Bancaria</h2></div><div class="chart-grid"><div class="chart-card"><h3>Recaudo Total por Entidad Bancaria</h3>${makeCanvas('chartBancoBar','tall')}</div><div class="chart-card"><h3>Evolución del Recaudo — Top 5 Bancos</h3>${makeCanvas('chartBancoEvol','tall')}</div><div class="chart-card wide"><h3>Recaudo vs Transacciones por Renta — Agregado (Scatter)</h3>${makeCanvas('chartScatter')}</div><div class="chart-card wide"><h3>Recaudo vs Transacciones — Todos los Registros${isFiltered?' — '+tc(selRenta):''}</h3>${makeCanvas('chartScatterAll','tall')}<div id="regInfo" style="text-align:center;margin-top:8px;font-size:12px;font-weight:600;color:var(--navy);font-family:monospace">${regText}</div><div style="text-align:center;font-size:10px;color:var(--muted);margin-top:2px">${isFiltered?'Filtra por renta en el selector superior para ver puntos específicos':'Selecciona una renta en el filtro superior para resaltar sus puntos'}</div></div></div>`;
+
+    charts.bancoBar=new Chart(document.getElementById("chartBancoBar"),{type:"bar",data:{labels:byBanco.map(r=>tc(r.banco)),datasets:[{label:"Recaudo",data:byBanco.map(r=>r.rec),backgroundColor:byBanco.map((_,i)=>{const t=i/byBanco.length;return`rgba(26,86,219,${0.3+t*0.7})`}),borderRadius:3}]},options:{indexAxis:"y",responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>fmt(ctx.raw)}}},scales:{x:{ticks:{callback:v=>fmt(v),font:{size:9}}},y:{ticks:{font:{size:9}}}}}});
+    charts.bancoEvol=new Chart(document.getElementById("chartBancoEvol"),{type:"line",data:{labels:bEvol.map(r=>r.year),datasets:top5b.reverse().map((name,i)=>({label:tc(name),data:bEvol.map(r=>r[name]||0),borderColor:BANK_COLORS[i],borderWidth:2.5,pointRadius:2,fill:true,backgroundColor:BANK_COLORS[i]+"18",tension:0.1}))},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"top",labels:{font:{size:9},boxWidth:10}}},scales:{y:{stacked:true,ticks:{callback:v=>fmt(v),font:{size:9}}},x:{ticks:{font:{size:10}}}}}});
+    charts.scatter=new Chart(document.getElementById("chartScatter"),{type:"scatter",data:{datasets:[{label:"Rentas",data:scatterData.map(r=>({x:r.tx,y:r.rec,label:tc(r.renta)})),backgroundColor:scatterData.map((_,i)=>PIE_COLORS[i%PIE_COLORS.length]),pointRadius:scatterData.map(r=>Math.max(4,Math.min(14,Math.log10(r.rec/r.tx)*2))),pointHoverRadius:8}]},options:{responsive:true,maintainAspectRatio:false,scales:{x:{type:"logarithmic",title:{display:true,text:"Transacciones (log)",font:{size:10}},ticks:{callback:v=>fmtN(v),font:{size:9}}},y:{type:"logarithmic",title:{display:true,text:"Recaudo $ (log)",font:{size:10}},ticks:{callback:v=>fmt(v),font:{size:9}}}},plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.raw.label+": "+fmt(ctx.raw.y)+" | Tx: "+fmtN(ctx.raw.x)}}}}});
+
+    // Scatter ALL individual records
+    const datasets2=[];
+    if(dimmed.length>0){
+      datasets2.push({label:"Otras rentas",data:dimmed.map(r=>({x:r.transacciones,y:r.recaudo,renta:tc(r.contrato),banco:tc(r.banco),yr:r.year,m:MESES[r.month-1]})),backgroundColor:"rgba(200,200,200,0.25)",pointRadius:3,pointHoverRadius:5,order:3});
+    }
+    datasets2.push({label:isFiltered?tc(selRenta):"Todos los registros",data:highlighted.map(r=>({x:r.transacciones,y:r.recaudo,renta:tc(r.contrato),banco:tc(r.banco),yr:r.year,m:MESES[r.month-1]})),backgroundColor:isFiltered?"rgba(26,86,219,0.7)":highlighted.map(r=>rentaColorMap[r.contrato]+"B0"),pointRadius:isFiltered?5:3,pointHoverRadius:7,order:2});
+    if(trendPoints.length>0){
+      datasets2.push({label:regLabel,data:trendPoints,type:"line",borderColor:"#dc2626",borderWidth:2.5,borderDash:[6,3],pointRadius:0,pointHoverRadius:0,fill:false,order:1});
+    }
+    charts.scatterAll=new Chart(document.getElementById("chartScatterAll"),{type:"scatter",data:{datasets:datasets2},options:{responsive:true,maintainAspectRatio:false,scales:{x:{type:"logarithmic",title:{display:true,text:"Transacciones (log)",font:{size:10}},ticks:{callback:v=>fmtN(v),font:{size:9}}},y:{type:"logarithmic",title:{display:true,text:"Recaudo $ (log)",font:{size:10}},ticks:{callback:v=>fmt(v),font:{size:9}}}},plugins:{legend:{position:"top",labels:{font:{size:10},boxWidth:10}},tooltip:{callbacks:{label:ctx=>{const d=ctx.raw;if(d.renta)return d.renta+" | "+d.banco+" | "+d.m+" "+d.yr+" | "+fmt(d.y)+" | Tx: "+fmtN(d.x);return regLabel}}}}}});
+  }
+
+  else if(activeSection==="heatmap"){
+    const heatMap={};RAW.filter(r=>r.year<2026).forEach(r=>{const k=r.month+"-"+r.year;if(!heatMap[k])heatMap[k]={month:r.month,year:r.year,rec:0};heatMap[k].rec+=r.recaudo});
+    const heatData=Object.values(heatMap);const years=[...new Set(heatData.map(d=>d.year))].sort();const maxVal=Math.max(...heatData.map(d=>d.rec));
+    const getColor=v=>{const r=v/maxVal;return r<0.15?"#fef9c3":r<0.3?"#fde68a":r<0.5?"#fbbf24":r<0.7?"#f59e0b":r<0.85?"#ea580c":"#dc2626"};
+    const getVal=(m,y)=>{const d=heatData.find(x=>x.month===m&&x.year===y);return d?d.rec:0};
+    content.innerHTML=`<div class="section-title"><div class="num">6</div><h2>Mapa de Calor — Recaudo por Mes y Año</h2></div><div class="chart-card wide"><h3>Recaudo Mensual × Año</h3><div style="overflow-x:auto"><div class="heatmap-grid" style="grid-template-columns:56px repeat(${years.length},1fr);min-width:${years.length*58+56}px"><div></div>${years.map(y=>`<div style="font-size:10px;font-weight:600;color:var(--muted);text-align:center">${y}</div>`).join("")}${MESES.map((mes,mi)=>`<div style="font-size:10px;font-weight:500;color:var(--muted);display:flex;align-items:center">${mes}</div>${years.map(y=>{const v=getVal(mi+1,y);return`<div class="heatmap-cell" title="${mes} ${y}: ${fmt(v)}" style="background:${v>0?getColor(v):'#f1f5f9'};color:${v/maxVal>0.4?'#fff':'#78716c'}">${v>0?fmt(v):''}</div>`}).join("")}`).join("")}</div></div></div>`;
+  }
+
+  else if(activeSection==="crecimiento"){
+    const rentaMap={};data.forEach(r=>{if(!rentaMap[r.contrato])rentaMap[r.contrato]={renta:r.contrato,rec:0};rentaMap[r.contrato].rec+=r.recaudo});
+    const top10=Object.values(rentaMap).sort((a,b)=>b.rec-a.rec).slice(0,10).map(r=>r.renta);
+    const minY=Math.min(...RAW.map(r=>r.year)),maxY=Math.max(...RAW.filter(r=>r.year<2026).map(r=>r.year));
+    const cagrArr=top10.map(renta=>{const s=RAW.filter(r=>r.contrato===renta&&r.year===minY).reduce((a,r)=>a+r.recaudo,0);const e=RAW.filter(r=>r.contrato===renta&&r.year===maxY).reduce((a,r)=>a+r.recaudo,0);const n=maxY-minY;const cagr=s>0&&e>0&&n>0?(Math.pow(e/s,1/n)-1)*100:0;return{renta:tc(renta),cagr:+cagr.toFixed(1)}}).sort((a,b)=>a.cagr-b.cagr);
+    content.innerHTML=`<div class="section-title"><div class="num">7</div><h2>Crecimiento y Tendencias</h2></div><div class="chart-grid single"><div class="chart-card wide"><h3>CAGR — Top 10 Rentas (${minY}–${maxY})</h3>${makeCanvas('chartCagr')}</div></div>`;
+    charts.cagr=new Chart(document.getElementById("chartCagr"),{type:"bar",data:{labels:cagrArr.map(r=>r.renta),datasets:[{label:"CAGR %",data:cagrArr.map(r=>r.cagr),backgroundColor:cagrArr.map(r=>r.cagr>=8?"#059669":r.cagr>=4?"#d97706":r.cagr>=0?"#fbbf24":"#dc2626"),borderRadius:4}]},options:{indexAxis:"y",responsive:true,maintainAspectRatio:false,scales:{x:{ticks:{callback:v=>v+"%",font:{size:10}}},y:{ticks:{font:{size:10}}}},plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.raw+"%"}}}}});
+  }
+
+  else if(activeSection==="resumen"){
+    const rentaMap={};data.forEach(r=>{if(!rentaMap[r.contrato])rentaMap[r.contrato]={renta:r.contrato,rec:0};rentaMap[r.contrato].rec+=r.recaudo});
+    const byRenta=Object.values(rentaMap).sort((a,b)=>b.rec-a.rec);const totalR=byRenta.reduce((s,x)=>s+x.rec,0);let ac=0;byRenta.forEach(r=>{r.pct=r.rec/totalR*100;ac+=r.pct;r.acum=ac});
+    const canalMap={};RAW.forEach(r=>{if(!canalMap[r.year])canalMap[r.year]={year:r.year,P:0,V:0};if(r.canal==="presencial")canalMap[r.year].P+=r.recaudo;else canalMap[r.year].V+=r.recaudo});
+    const canal=Object.values(canalMap).sort((a,b)=>a.year-b.year);canal.forEach(r=>{const t=r.P+r.V;r.pctV=t>0?(r.V/t*100):0});const firstC=canal[0],lastC=canal[canal.length-1];
+    const bancoMap2={};RAW.forEach(r=>{bancoMap2[r.banco]=(bancoMap2[r.banco]||0)+r.recaudo});const topBancos=Object.entries(bancoMap2).sort((a,b)=>b[1]-a[1]).slice(0,3).map(e=>tc(e[0]));
+    content.innerHTML=`<div class="section-title"><div class="num">8</div><h2>Resumen Ejecutivo Anual</h2></div><div class="chart-card wide"><h3>Tabla Resumen</h3><div style="overflow-x:auto"><table style="min-width:650px"><thead><tr><th>Año</th><th>Recaudo Total</th><th>Transacciones</th><th>Ticket Prom.</th><th>Var. %</th><th>Rentas</th><th>Bancos</th></tr></thead><tbody>${annual.map(r=>{const nR=new Set(RAW.filter(d=>d.year===r.year).map(d=>d.contrato)).size;const nB=new Set(RAW.filter(d=>d.year===r.year).map(d=>d.banco)).size;return`<tr><td style="font-weight:700;color:var(--navy)">${r.year}</td><td style="font-weight:600">${fmt(r.rec)}</td><td>${r.tx.toLocaleString()}</td><td>${r.tx>0?fmt(r.rec/r.tx):"—"}</td><td style="font-weight:600;color:${r.varPct==null?'var(--muted)':r.varPct>=0?'var(--green)':'var(--red)'}">${fmtPct(r.varPct)}</td><td>${nR}</td><td>${nB}</td></tr>`}).join("")}</tbody></table></div></div>
+      <div class="findings"><h3>Hallazgos Clave</h3>
+        <div class="finding"><span class="icon">📊</span><div><strong>Concentración extrema:</strong> Las top 3 rentas (${byRenta.slice(0,3).map(r=>tc(r.renta)).join(", ")}) concentran el ${byRenta.length>=3?byRenta[2].acum.toFixed(0):"—"}% del recaudo.</div></div>
+        <div class="finding"><span class="icon">📈</span><div><strong>Tendencia creciente:</strong> El recaudo pasó de ${fmt(annual[0]?.rec||0)} (${annual[0]?.year}) a ${fmt(annual[annual.length-1]?.rec||0)} (${annual[annual.length-1]?.year}).</div></div>
+        <div class="finding"><span class="icon">💻</span><div><strong>Transformación digital:</strong> Canal virtual pasó de ${firstC?.pctV?.toFixed(1)||0}% (${firstC?.year}) a ${lastC?.pctV?.toFixed(1)||0}% (${lastC?.year}).</div></div>
+        <div class="finding"><span class="icon">🏦</span><div><strong>Concentración bancaria:</strong> ${topBancos.join(", ")} concentran la mayor parte del recaudo.</div></div>
+        <div class="finding"><span class="icon">📅</span><div><strong>Estacionalidad:</strong> Picos recurrentes en febrero (predial) y meses de vencimientos tributarios.</div></div>
+      </div>`;
+  }
+
+  if(activeSection==="ia"){
+    renderIA(content);
+    return;
+  }
+}
+
+// ══════════════════════════════════════════
+//  MÓDULO IA — BRING YOUR OWN KEY
+// ══════════════════════════════════════════
+const PROVIDERS={
+  "anthropic":{name:"Anthropic (Claude)",icon:"🟠",placeholder:"sk-ant-api03-...",url:"https://console.anthropic.com",model:"claude-sonnet-4-5-20250929",cost:"~$0.01-0.03 USD/consulta · Plan mínimo $5 USD"},
+  "openai":{name:"OpenAI (GPT)",icon:"🟢",placeholder:"sk-proj-...",url:"https://platform.openai.com/api-keys",model:"gpt-4o-mini",cost:"~$0.01-0.02 USD/consulta · Plan mínimo $5 USD"},
+  "google":{name:"Google (Gemini)",icon:"🔵",placeholder:"AIzaSy...",url:"https://aistudio.google.com/apikey",model:"gemini-2.5-flash",cost:"Tier gratuito con límites generosos · Ideal para demos"}
+};
+
+let aiState={provider:"google",apiKey:"",messages:[],loading:false};
+
+function buildDataContext(){
+  // Contexto agregado (no enviamos filas crudas — demasiado grande y costoso)
+  const data=RAW;
+  if(!data.length)return "Sin datos cargados.";
+  const years=[...new Set(data.map(r=>r.year))].sort();
+  const annualMap={};
+  data.forEach(r=>{if(!annualMap[r.year])annualMap[r.year]={rec:0,tx:0};annualMap[r.year].rec+=r.recaudo;annualMap[r.year].tx+=r.transacciones});
+  const annual=years.map(y=>({year:y,recaudo:Math.round(annualMap[y].rec),transacciones:annualMap[y].tx,ticket_promedio:annualMap[y].tx>0?Math.round(annualMap[y].rec/annualMap[y].tx):0}));
+  const rentaMap={};data.forEach(r=>{if(!rentaMap[r.contrato])rentaMap[r.contrato]={rec:0,tx:0};rentaMap[r.contrato].rec+=r.recaudo;rentaMap[r.contrato].tx+=r.transacciones});
+  const rentas=Object.entries(rentaMap).sort((a,b)=>b[1].rec-a[1].rec).slice(0,20).map(([k,v])=>({renta:k,recaudo:Math.round(v.rec),transacciones:v.tx}));
+  const bancoMap={};data.forEach(r=>{if(!bancoMap[r.banco])bancoMap[r.banco]={rec:0,tx:0};bancoMap[r.banco].rec+=r.recaudo;bancoMap[r.banco].tx+=r.transacciones});
+  const bancos=Object.entries(bancoMap).sort((a,b)=>b[1].rec-a[1].rec).map(([k,v])=>({banco:k,recaudo:Math.round(v.rec),transacciones:v.tx}));
+  const canalMap={};data.forEach(r=>{const k=r.year+"_"+r.canal;if(!canalMap[k])canalMap[k]={year:r.year,canal:r.canal,rec:0,tx:0};canalMap[k].rec+=r.recaudo;canalMap[k].tx+=r.transacciones});
+  const canales=Object.values(canalMap).map(v=>({year:v.year,canal:v.canal,recaudo:Math.round(v.rec),transacciones:v.tx}));
+  const totalRec=data.reduce((s,r)=>s+r.recaudo,0),totalTx=data.reduce((s,r)=>s+r.transacciones,0);
+  return JSON.stringify({
+    meta:{fuente:"Recaudo Municipal — Subsecretaría de Tesorería, Distrito de Medellín",periodo:years[0]+"–"+years[years.length-1],total_recaudo:Math.round(totalRec),total_transacciones:totalTx,num_rentas:Object.keys(rentaMap).length,num_bancos:Object.keys(bancoMap).length,moneda:"COP"},
+    anual:annual,
+    top20_rentas:rentas,
+    bancos:bancos,
+    canales_por_anio:canales
+  });
+}
+
+function renderIA(content){
+  const p=PROVIDERS[aiState.provider];
+  const hasKey=aiState.apiKey.trim().length>0;
+  content.innerHTML=`
+    <div class="section-title"><div class="num">9</div><h2>Asistente IA — Analítica Conversacional</h2></div>
+    <div class="ai-byok">
+      <strong>🔐 Bring Your Own Key</strong> — Seleccione un proveedor e ingrese su propia API Key. <strong>Su clave nunca sale de este navegador</strong>: se envía directamente al proveedor, no pasa por ningún servidor intermedio. No se almacena al cerrar la página.
+    </div>
+    <div class="ai-config">
+      <div>
+        <label>Proveedor de IA</label>
+        <select id="aiProvider">
+          ${Object.entries(PROVIDERS).map(([k,v])=>`<option value="${k}" ${k===aiState.provider?'selected':''}>${v.icon} ${v.name}</option>`).join("")}
+        </select>
+      </div>
+      <div>
+        <label>${p.icon} API Key — ${p.name}</label>
+        <input type="password" id="aiKey" placeholder="${p.placeholder}" value="${aiState.apiKey}" autocomplete="off">
+      </div>
+      <div>
+        <label>&nbsp;</label>
+        <div class="ai-status ${hasKey?'ok':'no'}">${hasKey?'✓ Lista':'Sin Key'}</div>
+      </div>
+    </div>
+    ${!hasKey?`<div class="ai-help">
+      <strong>¿Cómo obtener la API Key de ${p.name}?</strong><br>
+      1. Vaya a <a href="${p.url}" target="_blank" rel="noopener">${p.url}</a><br>
+      2. Cree una cuenta o inicie sesión<br>
+      3. Genere una nueva API Key y cópiela (empieza con <code>${p.placeholder.slice(0,12)}...</code>)<br>
+      4. Péguela en el campo de arriba<br>
+      💰 <strong>Costo:</strong> ${p.cost}<br>
+      🤖 <strong>Modelo:</strong> <code>${p.model}</code>
+    </div>`:''}
+    <div class="chat-box">
+      <div class="chat-toolbar">
+        <span>🤖 Modelo activo: <strong>${p.model}</strong> · ${RAW.length.toLocaleString()} registros de recaudo cargados</span>
+        <button id="aiClear">Limpiar chat</button>
+      </div>
+      <div class="chat-messages" id="aiMessages">
+        ${aiState.messages.length===0?'<div class="chat-bubble system">💡 Pregunte sobre el comportamiento del recaudo, tendencias por renta, comparativos anuales, análisis de canales o entidades bancarias.</div>':
+          aiState.messages.map(m=>`<div class="chat-bubble ${m.role}">${escapeHtml(m.content)}</div>`).join("")}
+        ${aiState.loading?'<div class="chat-bubble loading">Consultando '+p.name+'…</div>':''}
+      </div>
+      <div class="suggestions">
+        <button data-q="¿Cuál fue el crecimiento del recaudo año a año?">📈 Crecimiento anual</button>
+        <button data-q="¿Qué tres rentas concentran la mayor parte del recaudo y qué porcentaje representan?">🎯 Concentración de rentas</button>
+        <button data-q="¿Cómo ha evolucionado la transformación digital (canal virtual vs presencial)?">💻 Transformación digital</button>
+        <button data-q="¿Qué bancos dominan el recaudo y cómo se distribuye entre ellos?">🏦 Ranking bancario</button>
+        <button data-q="Dame un resumen ejecutivo de máximo 5 puntos clave">📋 Resumen ejecutivo</button>
+      </div>
+      <div class="chat-input-row">
+        <input type="text" id="aiInput" placeholder="${hasKey?'Escriba su pregunta sobre el recaudo…':'Ingrese primero su API Key arriba'}" ${!hasKey||aiState.loading?'disabled':''}>
+        <button id="aiSend" ${!hasKey||aiState.loading?'disabled':''}>Enviar</button>
+      </div>
+    </div>
+  `;
+  // Listeners
+  document.getElementById("aiProvider").addEventListener("change",e=>{aiState.provider=e.target.value;aiState.apiKey="";renderIA(content)});
+  document.getElementById("aiKey").addEventListener("input",e=>{aiState.apiKey=e.target.value});
+  document.getElementById("aiKey").addEventListener("blur",()=>{renderIA(content)});
+  document.getElementById("aiClear").addEventListener("click",()=>{aiState.messages=[];renderIA(content)});
+  document.querySelectorAll(".suggestions button").forEach(b=>b.addEventListener("click",()=>{sendQuestion(b.dataset.q)}));
+  const input=document.getElementById("aiInput");
+  const send=document.getElementById("aiSend");
+  send.addEventListener("click",()=>{if(input.value.trim())sendQuestion(input.value.trim())});
+  input.addEventListener("keydown",e=>{if(e.key==="Enter"&&input.value.trim())sendQuestion(input.value.trim())});
+  // Auto-scroll
+  const msgs=document.getElementById("aiMessages");
+  msgs.scrollTop=msgs.scrollHeight;
+}
+
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+
+async function sendQuestion(q){
+  if(!aiState.apiKey.trim()||aiState.loading)return;
+  aiState.messages.push({role:"user",content:q});
+  aiState.loading=true;
+  const content=document.getElementById("mainContent");
+  renderIA(content);
+  try{
+    const reply=await callLLM(q);
+    aiState.messages.push({role:"assistant",content:reply});
+  }catch(err){
+    aiState.messages.push({role:"error",content:"❌ "+(err.message||"Error desconocido. Verifique su API Key o conexión.")});
+  }finally{
+    aiState.loading=false;
+    renderIA(content);
+  }
+}
+
+async function callLLM(userMsg){
+  const systemPrompt=`Eres un analista experto en finanzas públicas territoriales, especializado en recaudo municipal de la Subsecretaría de Tesorería del Distrito de Medellín (Colombia).
+
+Tu base de conocimiento son los datos agregados del recaudo municipal que se presentan a continuación.
+
+REGLAS:
+- Responde SIEMPRE en español, con tono profesional pero claro.
+- Basa tus respuestas SOLO en los datos proporcionados. Si algo no está, dilo.
+- Formatea cifras grandes de forma legible (ej: $1.2 B COP, 45.3 M transacciones).
+- Cuando compares años o rentas, cita cifras concretas y porcentajes.
+- Sé conciso: párrafos cortos, bullets cuando aplique, máximo 250 palabras por respuesta salvo que pidan detalle.
+- Si detectas hallazgos relevantes (concentración, tendencias, outliers), destácalos.
+
+DATOS AGREGADOS DEL RECAUDO:
+${buildDataContext()}`;
+
+  const history=aiState.messages.filter(m=>m.role==="user"||m.role==="assistant").slice(-10);
+  const provider=aiState.provider;
+  const model=PROVIDERS[provider].model;
+  const key=aiState.apiKey.trim();
+
+  if(provider==="anthropic"){
+    const res=await fetch("https://api.anthropic.com/v1/messages",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+      body:JSON.stringify({model,max_tokens:1024,system:systemPrompt,messages:history.map(m=>({role:m.role,content:m.content}))})
+    });
+    const data=await res.json();
+    if(!res.ok)throw new Error(data.error?.message||"Error Anthropic ("+res.status+")");
+    return data.content[0].text;
+  }
+  if(provider==="openai"){
+    const res=await fetch("https://api.openai.com/v1/chat/completions",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},
+      body:JSON.stringify({model,max_tokens:1024,messages:[{role:"system",content:systemPrompt},...history.map(m=>({role:m.role,content:m.content}))]})
+    });
+    const data=await res.json();
+    if(!res.ok)throw new Error(data.error?.message||"Error OpenAI ("+res.status+")");
+    return data.choices[0].message.content;
+  }
+  if(provider==="google"){
+    const contents=[];
+    contents.push({role:"user",parts:[{text:systemPrompt+"\n\nResponde al usuario según las reglas anteriores."}]});
+    contents.push({role:"model",parts:[{text:"Entendido. Listo para analizar los datos de recaudo municipal."}]});
+    history.forEach(m=>contents.push({role:m.role==="assistant"?"model":"user",parts:[{text:m.content}]}));
+    const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent?key="+encodeURIComponent(key),{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({contents,generationConfig:{maxOutputTokens:1024,temperature:0.4}})
+    });
+    const data=await res.json();
+    if(!res.ok)throw new Error(data.error?.message||"Error Google ("+res.status+")");
+    return data.candidates[0].content.parts[0].text;
+  }
+  throw new Error("Proveedor no soportado");
+}
+
+// INIT
+fetch(CSV_URL).then(r=>r.text()).then(text=>{
+  RAW=parseCSV(text);
+  document.getElementById("loading").classList.add("hidden");
+  document.getElementById("app").classList.remove("hidden");
+  const years=[...new Set(RAW.map(r=>r.year))].sort();const ySelect=document.getElementById("filterYear");
+  years.forEach(y=>{const o=document.createElement("option");o.value=y;o.textContent=y;ySelect.appendChild(o)});
+  const rentaMap={};RAW.forEach(r=>rentaMap[r.contrato]=(rentaMap[r.contrato]||0)+r.recaudo);
+  const rentas=Object.entries(rentaMap).sort((a,b)=>b[1]-a[1]).map(e=>e[0]);const rSelect=document.getElementById("filterRenta");
+  rentas.slice(0,25).forEach(r=>{const o=document.createElement("option");o.value=r;o.textContent=tc(r);rSelect.appendChild(o)});
+  const bancoMap={};RAW.forEach(r=>bancoMap[r.banco]=(bancoMap[r.banco]||0)+r.recaudo);
+  const bancos=Object.entries(bancoMap).sort((a,b)=>b[1]-a[1]).map(e=>e[0]);const bSelect=document.getElementById("filterBanco");
+  bancos.forEach(b=>{const o=document.createElement("option");o.value=b;o.textContent=tc(b);bSelect.appendChild(o)});
+  ["filterYear","filterCanal","filterRenta","filterBanco"].forEach(id=>document.getElementById(id).addEventListener("change",render));
+  buildNav();render();
+}).catch(e=>{
+  document.getElementById("loading").innerHTML=`<div style="text-align:center"><div style="font-size:20px;font-weight:700;color:#dc2626">Error al cargar datos</div><div style="font-size:14px;color:#94a3b8;margin-top:8px">${e.message}</div></div>`;
+});
+</script>
+</body>
+</html>
